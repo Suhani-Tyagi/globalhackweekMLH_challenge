@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Color Palette Finder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    :root {
+      --accent: #9b8ab8;
+      --accent-hover: #8675a3;
+      --accent-light: #ede8f4;
+      --accent-muted: #c4b8d4;
+      --blush: #f9eef2;
+      --blush-deep: #f0dde4;
+      --card: #fffcfd;
+      --text: #3d3548;
+      --text-muted: #8a8094;
+      --border: #e4dce8;
+      --shadow: 0 12px 40px rgba(122, 106, 150, 0.14);
+      --shadow-sm: 0 4px 16px rgba(122, 106, 150, 0.08);
+      --radius: 20px;
+      --radius-sm: 12px;
+      --font-display: "Cormorant Garamond", Georgia, serif;
+      --font-body: "DM Sans", system-ui, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-body);
+      color: var(--text);
+      line-height: 1.55;
+      background: #f3edf6;
+    }
+
+    .page-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(200, 180, 220, 0.35) 0%, transparent 60%),
+        radial-gradient(ellipse 70% 50% at 85% 80%, rgba(240, 200, 210, 0.4) 0%, transparent 55%),
+        linear-gradient(155deg, #f0eaf5 0%, #f8f0f3 45%, #ede8f2 100%);
+    }
+
+    .page-bg::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0.35;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 2rem 1rem 3rem;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      padding: 2.25rem 2rem 2rem;
+      overflow: hidden;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    h1 {
+      margin: 0 0 0.4rem;
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 6vw, 2.6rem);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      line-height: 1.15;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      font-weight: 400;
+    }
+
+    /* ── Upload zone ── */
+    .upload-zone {
+      position: relative;
+      border: 2px dashed var(--accent-muted);
+      border-radius: var(--radius-sm);
+      background: var(--blush);
+      transition: border-color 0.25s, background 0.25s, transform 0.25s, box-shadow 0.25s;
+      overflow: hidden;
+    }
+
+    .upload-zone:not(.has-preview):hover,
+    .upload-zone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-light);
+      transform: scale(1.015);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .upload-zone.analyzing { pointer-events: none; opacity: 0.75; }
+    .upload-zone input[type="file"] { display: none; }
+
+    .upload-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 2rem 1.5rem;
+      text-align: center;
+    }
+
+    .upload-inner.hidden { display: none; }
+
+    .upload-icon {
+      width: 52px;
+      height: 52px;
+      color: var(--accent);
+      opacity: 0.85;
+    }
+
+    .upload-title {
+      margin: 0;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+
+    .upload-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-top: 0.25rem;
+      padding: 0.6rem 1.35rem;
+      border: none;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-family: var(--font-body);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 3px 12px rgba(155, 138, 184, 0.35);
+    }
+
+    .upload-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .upload-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .preview-wrap {
+      display: none;
+      position: relative;
+      padding: 1rem;
+    }
+
+    .preview-wrap.visible { display: block; }
+
+    .preview-thumb {
+      display: block;
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: calc(var(--radius-sm) - 4px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .change-btn {
+      position: absolute;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      padding: 0.4rem 0.85rem;
+      border: none;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(6px);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: background 0.2s;
+    }
+
+    .change-btn:hover { background: #fff; }
+
+    /* ── Loading / skeleton ── */
+    .model-skeleton {
+      margin-top: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .model-skeleton.hidden { display: none; }
+
+    .skel-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .skel-circle {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(90deg, var(--blush-deep) 25%, var(--accent-light) 50%, var(--blush-deep) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s ease infinite;
+      flex-shrink: 0;
+    }
+
+    .skel-line {
+      height: 12px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, var(--blush-deep) 25%, var(--accent-light) 50%, var(--blush-deep) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s ease infinite;
+    }
+
+    .skel-line.w60 { width: 60%; }
+    .skel-line.w80 { width: 80%; }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      margin: 1.25rem 0 0;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      min-height: 1.4em;
+    }
+
+    .status.error { color: #b44; }
+    .status.loading { color: var(--accent-hover); }
+
+    .spinner {
+      width: 17px;
+      height: 17px;
+      border: 2px solid var(--accent-light);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.65s linear infinite;
+      flex-shrink: 0;
+      display: none;
+    }
+
+    .status.loading .spinner { display: block; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .analyze-panel {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      margin-top: 1.5rem;
+      padding: 2rem;
+      border-radius: var(--radius-sm);
+      background: var(--blush);
+      border: 1px solid var(--border);
+    }
+
+    .analyze-panel.visible { display: flex; }
+
+    .analyze-panel .spinner {
+      display: block;
+      width: 38px;
+      height: 38px;
+      border-width: 3px;
+    }
+
+    .analyze-panel p {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: var(--accent-hover);
+    }
+
+    .analyze-dots span {
+      animation: blink 1.2s ease infinite;
+    }
+
+    .analyze-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .analyze-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes blink {
+      0%, 80%, 100% { opacity: 0.2; }
+      40% { opacity: 1; }
+    }
+
+    /* ── Results ── */
+    .results {
+      display: none;
+      margin-top: 1.75rem;
+    }
+
+    .results.visible { display: block; }
+
+    .result-block {
+      opacity: 0;
+      transform: translateY(22px);
+    }
+
+    .results.revealed .result-block {
+      animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .results.revealed .result-block:nth-child(1) { animation-delay: 0.05s; }
+    .results.revealed .result-block:nth-child(2) { animation-delay: 0.18s; }
+    .results.revealed .result-block:nth-child(3) { animation-delay: 0.32s; }
+
+    @keyframes fadeSlideUp {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .photo-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 1.25rem;
+    }
+
+    .photo-wrap canvas {
+      max-width: 100%;
+      height: auto;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .analysis-card {
+      background: var(--blush);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1.5rem 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    .season-header {
+      text-align: center;
+      margin-bottom: 1.25rem;
+    }
+
+    .season-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1.4rem;
+      border-radius: 999px;
+      font-family: var(--font-display);
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .season-pill.spring {
+      background: linear-gradient(135deg, #ffe0b8, #ff9a6c);
+      color: #6b3318;
+    }
+
+    .season-pill.summer {
+      background: linear-gradient(135deg, #d4cce8, #9eb4d4);
+      color: #3a4560;
+    }
+
+    .season-pill.autumn {
+      background: linear-gradient(135deg, #e8c4a0, #c47840);
+      color: #4a2810;
+    }
+
+    .season-pill.winter {
+      background: linear-gradient(135deg, #c8d8f0, #6878a8);
+      color: #1a2848;
+    }
+
+    .season-pill .season-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.5;
+    }
+
+    .traits {
+      display: flex;
+      justify-content: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+      margin-top: 0.85rem;
+    }
+
+    .trait {
+      padding: 0.3rem 0.8rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.7);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-transform: capitalize;
+    }
+
+    .samples {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.65rem;
+      padding-top: 1.15rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .sample-item { text-align: center; }
+
+    .sample-swatch {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      margin: 0 auto 0.3rem;
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .sample-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .sample-hex {
+      font-size: 0.68rem;
+      font-family: ui-monospace, monospace;
+      color: var(--accent-hover);
+    }
+
+    .palette-section h2 {
+      margin: 0 0 0.3rem;
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .palette-desc {
+      margin: 0 0 1.1rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+      gap: 0.6rem;
+    }
+
+    .swatch-wrap {
+      position: relative;
+    }
+
+    .swatch {
+      aspect-ratio: 1;
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s;
+      position: relative;
+    }
+
+    .swatch:hover,
+    .swatch:focus-visible {
+      transform: scale(1.1);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+      outline: none;
+      z-index: 2;
+    }
+
+    .swatch-tooltip {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+      background: var(--text);
+      color: #fff;
+      font-size: 0.68rem;
+      font-family: ui-monospace, monospace;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s, transform 0.15s;
+    }
+
+    .swatch-wrap:hover .swatch-tooltip,
+    .swatch-wrap:focus-within .swatch-tooltip {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .legend {
+      margin-top: 1.25rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+      opacity: 0.85;
+    }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 1.75rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      padding: 0.55rem 1.2rem;
+      border-radius: 999px;
+      background: var(--text);
+      color: #fff;
+      font-size: 0.85rem;
+      font-weight: 500;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ── Mobile ── */
+    @media (max-width: 480px) {
+      .app { padding: 1.25rem 0.75rem 2rem; }
+      .card { padding: 1.5rem 1.15rem 1.35rem; border-radius: 16px; }
+      .upload-inner { padding: 1.5rem 1rem; }
+      .samples { grid-template-columns: 1fr; gap: 0.85rem; }
+      .sample-item { display: flex; align-items: center; gap: 0.75rem; text-align: left; }
+      .sample-swatch { margin: 0; flex-shrink: 0; }
+      .swatch-grid { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 0.5rem; }
+      .season-pill { font-size: 1.3rem; padding: 0.45rem 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true"></div>
+
+  <div class="app">
+    <div class="card">
+      <header>
+        <h1>Color Palette Finder</h1>
+        <p class="subtitle">Upload a face photo to discover your color season</p>
+      </header>
+
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" id="fileInput" accept="image/*">
+
+        <div class="upload-inner" id="uploadInner">
+          <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 16V4m0 0l-4 4m4-4l4 4"/>
+            <path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+            <circle cx="12" cy="9" r="3" opacity="0.35"/>
+          </svg>
+          <p class="upload-title">Drag &amp; drop your photo here</p>
+          <button type="button" class="upload-btn" id="uploadBtn" disabled>Choose Photo</button>
+          <span class="hint">JPG or PNG · good lighting · face forward</span>
+        </div>
+
+        <div class="preview-wrap" id="previewWrap">
+          <img class="preview-thumb" id="previewThumb" alt="Uploaded preview">
+          <button type="button" class="change-btn" id="changeBtn">Change photo</button>
+        </div>
+      </div>
+
+      <div class="model-skeleton" id="modelSkeleton">
+        <div class="skel-row">
+          <div class="skel-circle"></div>
+          <div class="skel-line w80"></div>
+        </div>
+        <div class="skel-line w60" style="margin-left: 2.75rem"></div>
+      </div>
+
+      <p class="status loading" id="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="statusText">Loading face detection models…</span>
+      </p>
+
+      <div class="analyze-panel" id="analyzePanel">
+        <span class="spinner" aria-hidden="true"></span>
+        <p class="analyze-dots">Analyzing face<span>.</span><span>.</span><span>.</span></p>
+      </div>
+
+      <div class="results" id="results">
+        <div class="result-block photo-wrap">
+          <canvas id="photoCanvas"></canvas>
+        </div>
+
+        <div class="result-block analysis-card">
+          <div class="season-header">
+            <div class="season-pill" id="seasonPill">
+              <span class="season-dot" aria-hidden="true"></span>
+              <span id="seasonName"></span>
+            </div>
+            <div class="traits">
+              <span class="trait" id="undertoneTrait"></span>
+              <span class="trait" id="depthTrait"></span>
+            </div>
+          </div>
+          <div class="samples" id="samples"></div>
+        </div>
+
+        <div class="result-block analysis-card palette-section">
+          <h2>Your Palette</h2>
+          <p class="palette-desc" id="paletteDesc"></p>
+          <div class="swatch-grid" id="swatchGrid"></div>
+        </div>
+      </div>
+
+      <p class="legend">Skin tone analysis uses RGB heuristics — for fun, not professional color analysis.</p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <script>
+    const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights';
+    const SAMPLE_RADIUS = 8;
+
+    const SEASON_PALETTES = {
+      Spring: {
+        desc: 'Warm, light, and clear — think coral, peach, golden yellow, and fresh greens.',
+        colors: ['#FF6B6B', '#FFB347', '#FFD93D', '#6BCB77', '#4D96FF', '#FF85A1', '#FFF5E1', '#87CEEB', '#FFA07A', '#98D8C8', '#F7DC6F', '#E8A598']
+      },
+      Summer: {
+        desc: 'Cool, soft, and muted — dusty rose, lavender, powder blue, and gentle neutrals.',
+        colors: ['#B19CD9', '#AEC6CF', '#FFB7CE', '#CFCFC4', '#967BB6', '#779ECB', '#DE5D83', '#836953', '#E6E6FA', '#B0E0E6', '#D8BFD8', '#C9A0A0']
+      },
+      Autumn: {
+        desc: 'Warm, rich, and earthy — rust, olive, terracotta, mustard, and deep browns.',
+        colors: ['#B7410E', '#CC5500', '#8B4513', '#556B2F', '#DAA520', '#CD853F', '#704214', '#228B22', '#800020', '#C19A6B', '#E2725B', '#6B8E23']
+      },
+      Winter: {
+        desc: 'Cool, bold, and high-contrast — true red, royal blue, emerald, black, and icy tones.',
+        colors: ['#FF0000', '#0000FF', '#008080', '#000000', '#FFFFFF', '#FF00FF', '#006400', '#4B0082', '#C41E3A', '#2F4F4F', '#87CEEB', '#8B0000']
+      }
+    };
+
+    const fileInput = document.getElementById('fileInput');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const changeBtn = document.getElementById('changeBtn');
+    const uploadZone = document.getElementById('uploadZone');
+    const uploadInner = document.getElementById('uploadInner');
+    const previewWrap = document.getElementById('previewWrap');
+    const previewThumb = document.getElementById('previewThumb');
+    const modelSkeleton = document.getElementById('modelSkeleton');
+    const statusEl = document.getElementById('status');
+    const statusTextEl = document.getElementById('statusText');
+    const analyzePanelEl = document.getElementById('analyzePanel');
+    const resultsEl = document.getElementById('results');
+    const photoCanvas = document.getElementById('photoCanvas');
+    const seasonPillEl = document.getElementById('seasonPill');
+    const seasonNameEl = document.getElementById('seasonName');
+    const undertoneTraitEl = document.getElementById('undertoneTrait');
+    const depthTraitEl = document.getElementById('depthTrait');
+    const samplesEl = document.getElementById('samples');
+    const paletteDescEl = document.getElementById('paletteDesc');
+    const swatchGridEl = document.getElementById('swatchGrid');
+    const toastEl = document.getElementById('toast');
+
+    let modelsReady = false;
+    let toastTimer = null;
+
+    async function loadModels() {
+      try {
+        await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+        await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+        modelsReady = true;
+        uploadBtn.disabled = false;
+        modelSkeleton.classList.add('hidden');
+        setStatus('Ready — upload a face photo to analyze.', '');
+      } catch (err) {
+        modelSkeleton.classList.add('hidden');
+        setStatus('Failed to load models. Check your internet connection and refresh.', 'error');
+        console.error(err);
+      }
+    }
+
+    function setStatus(msg, type) {
+      statusTextEl.textContent = msg;
+      statusEl.className = 'status' + (type ? ' ' + type : '');
+    }
+
+    function setAnalyzing(active) {
+      analyzePanelEl.classList.toggle('visible', active);
+      uploadZone.classList.toggle('analyzing', active);
+      uploadBtn.disabled = active || !modelsReady;
+    }
+
+    function showPreview(file) {
+      const url = URL.createObjectURL(file);
+      previewThumb.onload = () => URL.revokeObjectURL(url);
+      previewThumb.src = url;
+      uploadInner.classList.add('hidden');
+      previewWrap.classList.add('visible');
+      uploadZone.classList.add('has-preview');
+    }
+
+    function resetPreview() {
+      previewThumb.src = '';
+      uploadInner.classList.remove('hidden');
+      previewWrap.classList.remove('visible');
+      uploadZone.classList.remove('has-preview');
+      fileInput.value = '';
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+    }
+
+    function rgbToHex(r, g, b) {
+      return '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    function getSamplePoints(landmarks) {
+      const pts = landmarks.positions;
+      const leftBrow = pts[19];
+      const rightBrow = pts[24];
+      const noseBridge = pts[27];
+      const leftEyeOuter = pts[36];
+      const rightEyeOuter = pts[45];
+      const leftCheekBone = pts[1];
+      const rightCheekBone = pts[15];
+      const leftNoseWing = pts[31];
+      const rightNoseWing = pts[35];
+
+      const browMid = {
+        x: (leftBrow.x + rightBrow.x) / 2,
+        y: (leftBrow.y + rightBrow.y) / 2
+      };
+
+      const browToNose = noseBridge.y - browMid.y;
+      const forehead = {
+        x: browMid.x,
+        y: browMid.y - browToNose * 0.55
+      };
+
+      const lerp = (a, b, t) => ({
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t
+      });
+
+      const leftOnBone = lerp(leftEyeOuter, leftCheekBone, 0.35);
+      const rightOnBone = lerp(rightEyeOuter, rightCheekBone, 0.35);
+
+      return {
+        forehead,
+        leftCheek: lerp(leftOnBone, leftNoseWing, 0.12),
+        rightCheek: lerp(rightOnBone, rightNoseWing, 0.12)
+      };
+    }
+
+    function sampleColor(ctx, x, y, radius) {
+      const size = radius * 2 + 1;
+      const sx = Math.max(0, Math.floor(x - radius));
+      const sy = Math.max(0, Math.floor(y - radius));
+      const sw = Math.min(size, ctx.canvas.width - sx);
+      const sh = Math.min(size, ctx.canvas.height - sy);
+      const data = ctx.getImageData(sx, sy, sw, sh).data;
+
+      let r = 0, g = 0, b = 0, count = 0;
+      const cx = x - sx;
+      const cy = y - sy;
+
+      for (let py = 0; py < sh; py++) {
+        for (let px = 0; px < sw; px++) {
+          const dx = px - cx;
+          const dy = py - cy;
+          if (dx * dx + dy * dy <= radius * radius) {
+            const i = (py * sw + px) * 4;
+            r += data[i];
+            g += data[i + 1];
+            b += data[i + 2];
+            count++;
+          }
+        }
+      }
+
+      if (count === 0) return { r: 128, g: 128, b: 128 };
+      return { r: r / count, g: g / count, b: b / count };
+    }
+
+    function classifySkin(samples) {
+      const avg = samples.reduce(
+        (acc, s) => ({ r: acc.r + s.r, g: acc.g + s.g, b: acc.b + s.b }),
+        { r: 0, g: 0, b: 0 }
+      );
+      avg.r /= samples.length;
+      avg.g /= samples.length;
+      avg.b /= samples.length;
+
+      const luminance = 0.299 * avg.r + 0.587 * avg.g + 0.114 * avg.b;
+      const warmth = (avg.r - avg.b) + (avg.g - avg.b) * 0.4;
+      const pinkness = avg.r - avg.g;
+
+      let undertone;
+      if (warmth > 18) undertone = 'warm';
+      else if (warmth < 2 && pinkness > 8) undertone = 'cool';
+      else if (warmth < -2) undertone = 'cool';
+      else undertone = 'neutral';
+
+      let depth;
+      if (luminance > 175) depth = 'light';
+      else if (luminance > 115) depth = 'medium';
+      else depth = 'deep';
+
+      return { undertone, depth };
+    }
+
+    function mapToSeason(undertone, depth) {
+      if (undertone === 'warm') return depth === 'light' ? 'Spring' : 'Autumn';
+      if (undertone === 'cool') return depth === 'deep' ? 'Winter' : 'Summer';
+      if (depth === 'light') return 'Summer';
+      if (depth === 'medium') return 'Autumn';
+      return 'Winter';
+    }
+
+    function drawMarkers(ctx, points, samples) {
+      const labels = [
+        ['forehead', points.forehead, samples[0]],
+        ['left cheek', points.leftCheek, samples[1]],
+        ['right cheek', points.rightCheek, samples[2]]
+      ];
+
+      labels.forEach(([label, pt, color]) => {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
+        ctx.fillStyle = rgbToHex(color.r, color.g, color.b);
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.font = '11px DM Sans, sans-serif';
+        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+        ctx.lineWidth = 3;
+        ctx.strokeText(label, pt.x + 10, pt.y - 6);
+        ctx.fillText(label, pt.x + 10, pt.y - 6);
+      });
+    }
+
+    function bindSwatches(colors) {
+      swatchGridEl.innerHTML = colors.map(hex => `
+        <div class="swatch-wrap">
+          <button type="button" class="swatch" style="background:${hex}" data-hex="${hex}" aria-label="Copy ${hex}"></button>
+          <span class="swatch-tooltip">${hex}</span>
+        </div>
+      `).join('');
+
+      swatchGridEl.querySelectorAll('.swatch').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(btn.dataset.hex);
+            showToast('Copied!');
+          } catch {
+            showToast('Copy failed');
+          }
+        });
+      });
+    }
+
+    function revealResults() {
+      resultsEl.classList.remove('revealed');
+      resultsEl.classList.add('visible');
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => resultsEl.classList.add('revealed'));
+      });
+    }
+
+    function renderResults(season, undertone, depth, samples) {
+      const seasonKey = season.toLowerCase();
+      seasonNameEl.textContent = season;
+      seasonPillEl.className = 'season-pill ' + seasonKey;
+      undertoneTraitEl.textContent = undertone + ' undertone';
+      depthTraitEl.textContent = depth + ' depth';
+
+      samplesEl.innerHTML = samples.map((s, i) => {
+        const names = ['Forehead', 'Left Cheek', 'Right Cheek'];
+        const hex = rgbToHex(s.r, s.g, s.b);
+        return `
+          <div class="sample-item">
+            <div class="sample-swatch" style="background:${hex}"></div>
+            <div>
+              <div class="sample-label">${names[i]}</div>
+              <div class="sample-hex">${hex}</div>
+            </div>
+          </div>`;
+      }).join('');
+
+      const palette = SEASON_PALETTES[season];
+      paletteDescEl.textContent = palette.desc;
+      bindSwatches(palette.colors);
+      revealResults();
+    }
+
+    async function analyzeImage(file) {
+      if (!modelsReady) return;
+
+      showPreview(file);
+      setStatus('Analyzing face…', 'loading');
+      setAnalyzing(true);
+      resultsEl.classList.remove('visible', 'revealed');
+
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+
+      try {
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = url;
+        });
+
+        const maxW = 640;
+        const scale = Math.min(1, maxW / img.width);
+        photoCanvas.width = Math.round(img.width * scale);
+        photoCanvas.height = Math.round(img.height * scale);
+
+        const ctx = photoCanvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, photoCanvas.width, photoCanvas.height);
+
+        const detection = await faceapi
+          .detectSingleFace(photoCanvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 }))
+          .withFaceLandmarks();
+
+        if (!detection) {
+          setStatus('No face detected. Try a clearer, front-facing photo.', 'error');
+          return;
+        }
+
+        const points = getSamplePoints(detection.landmarks);
+        const sampleList = [
+          sampleColor(ctx, points.forehead.x, points.forehead.y, SAMPLE_RADIUS),
+          sampleColor(ctx, points.leftCheek.x, points.leftCheek.y, SAMPLE_RADIUS),
+          sampleColor(ctx, points.rightCheek.x, points.rightCheek.y, SAMPLE_RADIUS)
+        ];
+
+        const { undertone, depth } = classifySkin(sampleList);
+        const season = mapToSeason(undertone, depth);
+
+        drawMarkers(ctx, points, sampleList);
+        renderResults(season, undertone, depth, sampleList);
+        setStatus('Analysis complete.', '');
+      } catch (err) {
+        setStatus('Something went wrong during analysis. Please try another photo.', 'error');
+        console.error(err);
+      } finally {
+        setAnalyzing(false);
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function handleFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        setStatus('Please choose a valid image file.', 'error');
+        return;
+      }
+      analyzeImage(file);
+    }
+
+    uploadBtn.addEventListener('click', () => fileInput.click());
+    changeBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) handleFile(fileInput.files[0]);
+    });
+
+    uploadZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (!uploadZone.classList.contains('analyzing')) uploadZone.classList.add('dragover');
+    });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+    uploadZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadZone.classList.remove('dragover');
+      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+
+    loadModels();
+  </script>
+</body>
+</html>
