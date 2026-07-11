@@ -532,6 +532,28 @@
       transform: translateX(-50%) translateY(0);
     }
 
+
+    .download-card-btn {
+      display: block;
+      width: 100%;
+      margin-top: 1.25rem;
+      padding: 0.82rem 1rem;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font: 600 0.88rem var(--font-body);
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: background 0.2s, transform 0.2s;
+    }
+
+    .download-card-btn:hover,
+    .download-card-btn:focus-visible {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+      outline: none;
+    }
     .legend {
       margin-top: 1.25rem;
       font-size: 0.75rem;
@@ -648,6 +670,9 @@
           <h2>Your Palette</h2>
           <p class="palette-desc" id="paletteDesc"></p>
           <div class="swatch-grid" id="swatchGrid"></div>
+          <button type="button" class="download-card-btn" id="downloadCardBtn">
+            Download Palette Card
+          </button>
         </div>
       </div>
 
@@ -658,373 +683,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
-  <script>
-    const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights';
-    const SAMPLE_RADIUS = 8;
-
-    const SEASON_PALETTES = {
-      Spring: {
-        desc: 'Warm, light, and clear — think coral, peach, golden yellow, and fresh greens.',
-        colors: ['#FF6B6B', '#FFB347', '#FFD93D', '#6BCB77', '#4D96FF', '#FF85A1', '#FFF5E1', '#87CEEB', '#FFA07A', '#98D8C8', '#F7DC6F', '#E8A598']
-      },
-      Summer: {
-        desc: 'Cool, soft, and muted — dusty rose, lavender, powder blue, and gentle neutrals.',
-        colors: ['#B19CD9', '#AEC6CF', '#FFB7CE', '#CFCFC4', '#967BB6', '#779ECB', '#DE5D83', '#836953', '#E6E6FA', '#B0E0E6', '#D8BFD8', '#C9A0A0']
-      },
-      Autumn: {
-        desc: 'Warm, rich, and earthy — rust, olive, terracotta, mustard, and deep browns.',
-        colors: ['#B7410E', '#CC5500', '#8B4513', '#556B2F', '#DAA520', '#CD853F', '#704214', '#228B22', '#800020', '#C19A6B', '#E2725B', '#6B8E23']
-      },
-      Winter: {
-        desc: 'Cool, bold, and high-contrast — true red, royal blue, emerald, black, and icy tones.',
-        colors: ['#FF0000', '#0000FF', '#008080', '#000000', '#FFFFFF', '#FF00FF', '#006400', '#4B0082', '#C41E3A', '#2F4F4F', '#87CEEB', '#8B0000']
-      }
-    };
-
-    const fileInput = document.getElementById('fileInput');
-    const uploadBtn = document.getElementById('uploadBtn');
-    const changeBtn = document.getElementById('changeBtn');
-    const uploadZone = document.getElementById('uploadZone');
-    const uploadInner = document.getElementById('uploadInner');
-    const previewWrap = document.getElementById('previewWrap');
-    const previewThumb = document.getElementById('previewThumb');
-    const modelSkeleton = document.getElementById('modelSkeleton');
-    const statusEl = document.getElementById('status');
-    const statusTextEl = document.getElementById('statusText');
-    const analyzePanelEl = document.getElementById('analyzePanel');
-    const resultsEl = document.getElementById('results');
-    const photoCanvas = document.getElementById('photoCanvas');
-    const seasonPillEl = document.getElementById('seasonPill');
-    const seasonNameEl = document.getElementById('seasonName');
-    const undertoneTraitEl = document.getElementById('undertoneTrait');
-    const depthTraitEl = document.getElementById('depthTrait');
-    const samplesEl = document.getElementById('samples');
-    const paletteDescEl = document.getElementById('paletteDesc');
-    const swatchGridEl = document.getElementById('swatchGrid');
-    const toastEl = document.getElementById('toast');
-
-    let modelsReady = false;
-    let toastTimer = null;
-
-    async function loadModels() {
-      try {
-        await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
-        await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
-        modelsReady = true;
-        uploadBtn.disabled = false;
-        modelSkeleton.classList.add('hidden');
-        setStatus('Ready — upload a face photo to analyze.', '');
-      } catch (err) {
-        modelSkeleton.classList.add('hidden');
-        setStatus('Failed to load models. Check your internet connection and refresh.', 'error');
-        console.error(err);
-      }
-    }
-
-    function setStatus(msg, type) {
-      statusTextEl.textContent = msg;
-      statusEl.className = 'status' + (type ? ' ' + type : '');
-    }
-
-    function setAnalyzing(active) {
-      analyzePanelEl.classList.toggle('visible', active);
-      uploadZone.classList.toggle('analyzing', active);
-      uploadBtn.disabled = active || !modelsReady;
-    }
-
-    function showPreview(file) {
-      const url = URL.createObjectURL(file);
-      previewThumb.onload = () => URL.revokeObjectURL(url);
-      previewThumb.src = url;
-      uploadInner.classList.add('hidden');
-      previewWrap.classList.add('visible');
-      uploadZone.classList.add('has-preview');
-    }
-
-    function resetPreview() {
-      previewThumb.src = '';
-      uploadInner.classList.remove('hidden');
-      previewWrap.classList.remove('visible');
-      uploadZone.classList.remove('has-preview');
-      fileInput.value = '';
-    }
-
-    function showToast(msg) {
-      toastEl.textContent = msg;
-      toastEl.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
-    }
-
-    function rgbToHex(r, g, b) {
-      return '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
-    }
-
-    function getSamplePoints(landmarks) {
-      const pts = landmarks.positions;
-      const leftBrow = pts[19];
-      const rightBrow = pts[24];
-      const noseBridge = pts[27];
-      const leftEyeOuter = pts[36];
-      const rightEyeOuter = pts[45];
-      const leftCheekBone = pts[1];
-      const rightCheekBone = pts[15];
-      const leftNoseWing = pts[31];
-      const rightNoseWing = pts[35];
-
-      const browMid = {
-        x: (leftBrow.x + rightBrow.x) / 2,
-        y: (leftBrow.y + rightBrow.y) / 2
-      };
-
-      const browToNose = noseBridge.y - browMid.y;
-      const forehead = {
-        x: browMid.x,
-        y: browMid.y - browToNose * 0.55
-      };
-
-      const lerp = (a, b, t) => ({
-        x: a.x + (b.x - a.x) * t,
-        y: a.y + (b.y - a.y) * t
-      });
-
-      const leftOnBone = lerp(leftEyeOuter, leftCheekBone, 0.35);
-      const rightOnBone = lerp(rightEyeOuter, rightCheekBone, 0.35);
-
-      return {
-        forehead,
-        leftCheek: lerp(leftOnBone, leftNoseWing, 0.12),
-        rightCheek: lerp(rightOnBone, rightNoseWing, 0.12)
-      };
-    }
-
-    function sampleColor(ctx, x, y, radius) {
-      const size = radius * 2 + 1;
-      const sx = Math.max(0, Math.floor(x - radius));
-      const sy = Math.max(0, Math.floor(y - radius));
-      const sw = Math.min(size, ctx.canvas.width - sx);
-      const sh = Math.min(size, ctx.canvas.height - sy);
-      const data = ctx.getImageData(sx, sy, sw, sh).data;
-
-      let r = 0, g = 0, b = 0, count = 0;
-      const cx = x - sx;
-      const cy = y - sy;
-
-      for (let py = 0; py < sh; py++) {
-        for (let px = 0; px < sw; px++) {
-          const dx = px - cx;
-          const dy = py - cy;
-          if (dx * dx + dy * dy <= radius * radius) {
-            const i = (py * sw + px) * 4;
-            r += data[i];
-            g += data[i + 1];
-            b += data[i + 2];
-            count++;
-          }
-        }
-      }
-
-      if (count === 0) return { r: 128, g: 128, b: 128 };
-      return { r: r / count, g: g / count, b: b / count };
-    }
-
-    function classifySkin(samples) {
-      const avg = samples.reduce(
-        (acc, s) => ({ r: acc.r + s.r, g: acc.g + s.g, b: acc.b + s.b }),
-        { r: 0, g: 0, b: 0 }
-      );
-      avg.r /= samples.length;
-      avg.g /= samples.length;
-      avg.b /= samples.length;
-
-      const luminance = 0.299 * avg.r + 0.587 * avg.g + 0.114 * avg.b;
-      const warmth = (avg.r - avg.b) + (avg.g - avg.b) * 0.4;
-      const pinkness = avg.r - avg.g;
-
-      let undertone;
-      if (warmth > 18) undertone = 'warm';
-      else if (warmth < 2 && pinkness > 8) undertone = 'cool';
-      else if (warmth < -2) undertone = 'cool';
-      else undertone = 'neutral';
-
-      let depth;
-      if (luminance > 175) depth = 'light';
-      else if (luminance > 115) depth = 'medium';
-      else depth = 'deep';
-
-      return { undertone, depth };
-    }
-
-    function mapToSeason(undertone, depth) {
-      if (undertone === 'warm') return depth === 'light' ? 'Spring' : 'Autumn';
-      if (undertone === 'cool') return depth === 'deep' ? 'Winter' : 'Summer';
-      if (depth === 'light') return 'Summer';
-      if (depth === 'medium') return 'Autumn';
-      return 'Winter';
-    }
-
-    function drawMarkers(ctx, points, samples) {
-      const labels = [
-        ['forehead', points.forehead, samples[0]],
-        ['left cheek', points.leftCheek, samples[1]],
-        ['right cheek', points.rightCheek, samples[2]]
-      ];
-
-      labels.forEach(([label, pt, color]) => {
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
-        ctx.fillStyle = rgbToHex(color.r, color.g, color.b);
-        ctx.fill();
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.font = '11px DM Sans, sans-serif';
-        ctx.fillStyle = '#fff';
-        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-        ctx.lineWidth = 3;
-        ctx.strokeText(label, pt.x + 10, pt.y - 6);
-        ctx.fillText(label, pt.x + 10, pt.y - 6);
-      });
-    }
-
-    function bindSwatches(colors) {
-      swatchGridEl.innerHTML = colors.map(hex => `
-        <div class="swatch-wrap">
-          <button type="button" class="swatch" style="background:${hex}" data-hex="${hex}" aria-label="Copy ${hex}"></button>
-          <span class="swatch-tooltip">${hex}</span>
-        </div>
-      `).join('');
-
-      swatchGridEl.querySelectorAll('.swatch').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(btn.dataset.hex);
-            showToast('Copied!');
-          } catch {
-            showToast('Copy failed');
-          }
-        });
-      });
-    }
-
-    function revealResults() {
-      resultsEl.classList.remove('revealed');
-      resultsEl.classList.add('visible');
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => resultsEl.classList.add('revealed'));
-      });
-    }
-
-    function renderResults(season, undertone, depth, samples) {
-      const seasonKey = season.toLowerCase();
-      seasonNameEl.textContent = season;
-      seasonPillEl.className = 'season-pill ' + seasonKey;
-      undertoneTraitEl.textContent = undertone + ' undertone';
-      depthTraitEl.textContent = depth + ' depth';
-
-      samplesEl.innerHTML = samples.map((s, i) => {
-        const names = ['Forehead', 'Left Cheek', 'Right Cheek'];
-        const hex = rgbToHex(s.r, s.g, s.b);
-        return `
-          <div class="sample-item">
-            <div class="sample-swatch" style="background:${hex}"></div>
-            <div>
-              <div class="sample-label">${names[i]}</div>
-              <div class="sample-hex">${hex}</div>
-            </div>
-          </div>`;
-      }).join('');
-
-      const palette = SEASON_PALETTES[season];
-      paletteDescEl.textContent = palette.desc;
-      bindSwatches(palette.colors);
-      revealResults();
-    }
-
-    async function analyzeImage(file) {
-      if (!modelsReady) return;
-
-      showPreview(file);
-      setStatus('Analyzing face…', 'loading');
-      setAnalyzing(true);
-      resultsEl.classList.remove('visible', 'revealed');
-
-      const img = new Image();
-      const url = URL.createObjectURL(file);
-
-      try {
-        await new Promise((resolve, reject) => {
-          img.onload = resolve;
-          img.onerror = reject;
-          img.src = url;
-        });
-
-        const maxW = 640;
-        const scale = Math.min(1, maxW / img.width);
-        photoCanvas.width = Math.round(img.width * scale);
-        photoCanvas.height = Math.round(img.height * scale);
-
-        const ctx = photoCanvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, photoCanvas.width, photoCanvas.height);
-
-        const detection = await faceapi
-          .detectSingleFace(photoCanvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 }))
-          .withFaceLandmarks();
-
-        if (!detection) {
-          setStatus('No face detected. Try a clearer, front-facing photo.', 'error');
-          return;
-        }
-
-        const points = getSamplePoints(detection.landmarks);
-        const sampleList = [
-          sampleColor(ctx, points.forehead.x, points.forehead.y, SAMPLE_RADIUS),
-          sampleColor(ctx, points.leftCheek.x, points.leftCheek.y, SAMPLE_RADIUS),
-          sampleColor(ctx, points.rightCheek.x, points.rightCheek.y, SAMPLE_RADIUS)
-        ];
-
-        const { undertone, depth } = classifySkin(sampleList);
-        const season = mapToSeason(undertone, depth);
-
-        drawMarkers(ctx, points, sampleList);
-        renderResults(season, undertone, depth, sampleList);
-        setStatus('Analysis complete.', '');
-      } catch (err) {
-        setStatus('Something went wrong during analysis. Please try another photo.', 'error');
-        console.error(err);
-      } finally {
-        setAnalyzing(false);
-        URL.revokeObjectURL(url);
-      }
-    }
-
-    function handleFile(file) {
-      if (!file || !file.type.startsWith('image/')) {
-        setStatus('Please choose a valid image file.', 'error');
-        return;
-      }
-      analyzeImage(file);
-    }
-
-    uploadBtn.addEventListener('click', () => fileInput.click());
-    changeBtn.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', () => {
-      if (fileInput.files[0]) handleFile(fileInput.files[0]);
-    });
-
-    uploadZone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      if (!uploadZone.classList.contains('analyzing')) uploadZone.classList.add('dragover');
-    });
-    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
-    uploadZone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      uploadZone.classList.remove('dragover');
-      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
-    });
-
-    loadModels();
-  </script>
+  <script src="card-export.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
